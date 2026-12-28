@@ -3857,6 +3857,11 @@ static irqreturn_t oplus_adfr_test_te_irq_handler(int irq, void *data)
 
 	OPLUS_ADFR_TRACE_BEGIN("oplus_adfr_test_te_irq_handler");
 
+	if (display->panel->power_mode == SDE_MODE_DPMS_OFF) {
+		OPLUS_ADFR_TRACE_END("oplus_adfr_test_te_irq_handler");
+		return IRQ_HANDLED;
+	}
+
 	if (p_oplus_adfr_params->test_te.config != OPLUS_ADFR_TEST_TE_DISABLE) {
 		/* check the test te interval to calculate refresh rate of ddic */
 		current_timestamp = (u64)ktime_to_ms(ktime_get());
@@ -4036,6 +4041,9 @@ int oplus_adfr_register_test_te_irq(void *dsi_display)
 	} else {
 		if (p_oplus_adfr_params->test_te.gpio != display->disp_te_gpio) {
 			disable_irq(test_te_irq);
+			p_oplus_adfr_params->test_te.irq_enabled = false;
+		} else {
+			p_oplus_adfr_params->test_te.irq_enabled = true;
 		}
 		ADFR_INFO("register test te irq successfully\n");
 	}
@@ -6066,11 +6074,17 @@ int oplus_adfr_set_test_te(void *buf)
 
 	test_te_irq = gpio_to_irq(p_oplus_adfr_params->test_te.gpio);
 	if (p_oplus_adfr_params->test_te.config != OPLUS_ADFR_TEST_TE_DISABLE) {
-		enable_irq(test_te_irq);
-		ADFR_INFO("enable test te irq\n");
+		if (!p_oplus_adfr_params->test_te.irq_enabled) {
+			enable_irq(test_te_irq);
+			p_oplus_adfr_params->test_te.irq_enabled = true;
+			ADFR_INFO("enable test te irq\n");
+		}
 	} else {
-		disable_irq(test_te_irq);
-		ADFR_INFO("disable test te irq\n");
+		if (p_oplus_adfr_params->test_te.irq_enabled) {
+			disable_irq(test_te_irq);
+			p_oplus_adfr_params->test_te.irq_enabled = false;
+			ADFR_INFO("disable test te irq\n");
+		}
 	}
 
 	OPLUS_ADFR_TRACE_END("oplus_adfr_set_test_te");
@@ -6182,11 +6196,17 @@ ssize_t oplus_adfr_set_test_te_attr(struct kobject *obj,
 
 	test_te_irq = gpio_to_irq(p_oplus_adfr_params->test_te.gpio);
 	if (p_oplus_adfr_params->test_te.config != OPLUS_ADFR_TEST_TE_DISABLE) {
-		enable_irq(test_te_irq);
-		ADFR_INFO("enable test te irq\n");
+		if (!p_oplus_adfr_params->test_te.irq_enabled) {
+			enable_irq(test_te_irq);
+			p_oplus_adfr_params->test_te.irq_enabled = true;
+			ADFR_INFO("enable test te irq\n");
+		}
 	} else {
-		disable_irq(test_te_irq);
-		ADFR_INFO("disable test te irq\n");
+		if (p_oplus_adfr_params->test_te.irq_enabled) {
+			disable_irq(test_te_irq);
+			p_oplus_adfr_params->test_te.irq_enabled = false;
+			ADFR_INFO("disable test te irq\n");
+		}
 	}
 
 	OPLUS_ADFR_TRACE_END("oplus_adfr_set_test_te_attr");
@@ -6238,6 +6258,8 @@ ssize_t oplus_adfr_get_test_te_attr(struct kobject *obj,
 	if (!gpio_is_valid(p_oplus_adfr_params->test_te.gpio)) {
 		refresh_rate = display->panel->cur_mode->timing.refresh_rate;
 		ADFR_INFO("test te gpio is invalid, use current timing refresh rate\n");
+	} else if (display->panel->power_mode != SDE_MODE_DPMS_ON) {
+		refresh_rate = 1;
 	} else {
 		refresh_rate = p_oplus_adfr_params->test_te.refresh_rate;
 	}

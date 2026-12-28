@@ -125,6 +125,7 @@ struct oplus_adfr_test_te_params {
 													 2:enable test te irq detection && log
 													*/
 	unsigned int high_refresh_rate_count;			/* a value used to indicates the count of high refresh rate */
+	bool irq_enabled;
 	unsigned int refresh_rate;						/* a value used to indicates current refresh rate of ddic */
 	u64 last_timestamp;								/* a value used to indicates the last test te irq timestamp */
 	struct hrtimer timer;							/* a timer used to update refresh rate of ddic if enter idle mode */
