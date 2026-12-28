@@ -1888,32 +1888,33 @@ static void oplus_vooc_switch_check_work(struct work_struct *work)
 
 		chip->switch_retry_count++;
 		oplus_vooc_switch_fast_chg(chip);
-		schedule_delayed_work(&chip->vooc_switch_check_work, msecs_to_jiffies(5000));
+		schedule_delayed_work(&chip->vooc_switch_check_work, msecs_to_jiffies(2000));
 		return;
 
 	} else if (chip->switch_retry_count <= RETRY_15S_COUNT) {
 		if ((chip->switch_retry_count == 1) &&
-		    time_is_after_jiffies(fastchg_check_timeout + (unsigned long)(5 * HZ))) {
+		    time_is_after_jiffies(fastchg_check_timeout + (unsigned long)(2 * HZ))) {
+			schedule_delay = fastchg_check_timeout + (unsigned long)(2 * HZ) - jiffies;
+			schedule_delayed_work(&chip->vooc_switch_check_work, schedule_delay);
+			chg_err("Concurrent invalid calls lead to early triggering."
+				"The 2s interval has not expired, so continue to wait %lu jiffies\n",
+				schedule_delay);
+			return;
+		} else if ((chip->switch_retry_count == RETRY_15S_COUNT) &&
+			    time_is_after_jiffies(fastchg_check_timeout + (unsigned long)(5 * HZ))) {
 			schedule_delay = fastchg_check_timeout + (unsigned long)(5 * HZ) - jiffies;
 			schedule_delayed_work(&chip->vooc_switch_check_work, schedule_delay);
 			chg_err("Concurrent invalid calls lead to early triggering."
 				"The 5s interval has not expired, so continue to wait %lu jiffies\n",
 				schedule_delay);
 			return;
-		} else if ((chip->switch_retry_count == RETRY_15S_COUNT) &&
-			    time_is_after_jiffies(fastchg_check_timeout + (unsigned long)(15 * HZ))) {
-			schedule_delay = fastchg_check_timeout + (unsigned long)(15 * HZ) - jiffies;
-			schedule_delayed_work(&chip->vooc_switch_check_work, schedule_delay);
-			chg_err("Concurrent invalid calls lead to early triggering."
-				"The 15s interval has not expired, so continue to wait %lu jiffies\n",
-				schedule_delay);
-			return;
 		}
 
 		oplus_vooc_get_retry_flag(chip->vooc_ic, &retry_flag);
-		if (chip->switch_retry_count == 1 && !retry_flag) {
+		if (chip->switch_retry_count == 1 && !retry_flag &&
+		    chip->config.voocphy_support != ADSP_VOOCPHY) {
 			chip->switch_retry_count++;
-			schedule_delayed_work(&chip->vooc_switch_check_work, msecs_to_jiffies(10000));
+			schedule_delayed_work(&chip->vooc_switch_check_work, msecs_to_jiffies(3000));
 			return;
 		}
 		if (is_wired_charge_suspend_votable_available(chip)) {
@@ -1930,18 +1931,18 @@ static void oplus_vooc_switch_check_work(struct work_struct *work)
 		}
 		oplus_vooc_set_reset_active(chip->vooc_ic);
 		if (chip->switch_retry_count == RETRY_15S_COUNT)
-			schedule_delayed_work(&chip->vooc_switch_check_work, msecs_to_jiffies(15000));
+			schedule_delayed_work(&chip->vooc_switch_check_work, msecs_to_jiffies(5000));
 		else
-			schedule_delayed_work(&chip->vooc_switch_check_work, msecs_to_jiffies(10000));
+			schedule_delayed_work(&chip->vooc_switch_check_work, msecs_to_jiffies(3000));
 		chip->switch_retry_count++;
 		return;
 	} else {
 		if ((chip->switch_retry_count == 3) &&
-		    time_is_after_jiffies(fastchg_check_timeout + (unsigned long)(30 * HZ))) {
-			schedule_delay = fastchg_check_timeout + (unsigned long)(30 * HZ) - jiffies;
+		    time_is_after_jiffies(fastchg_check_timeout + (unsigned long)(10 * HZ))) {
+			schedule_delay = fastchg_check_timeout + (unsigned long)(10 * HZ) - jiffies;
 			schedule_delayed_work(&chip->vooc_switch_check_work, schedule_delay);
 			chg_err("Concurrent invalid calls lead to early triggering."
-				"The 30s interval has not expired, so continue to wait %lu jiffies\n",
+				"The 10s interval has not expired, so continue to wait %lu jiffies\n",
 				schedule_delay);
 			return;
 		}
@@ -3492,7 +3493,7 @@ out:
 			schedule_delayed_work(&chip->check_charger_out_work,
 				      (cc_detect == CC_DETECT_NOTPLUG) ?
 					      0 :
-					      msecs_to_jiffies(3000));
+					      msecs_to_jiffies(1000));
 		}
 	}
 	oplus_vooc_set_data_active(chip->vooc_ic);

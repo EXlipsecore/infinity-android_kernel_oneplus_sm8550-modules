@@ -1226,6 +1226,7 @@ static void oplus_gki_wired_online_update_work(struct work_struct *work)
 		container_of(work, struct oplus_gki_device, wired_online_update_work);
 	union mms_msg_data data = { 0 };
 	bool wired_online;
+	bool online_changed = false;
 	bool changed = false;
 
 	chg_debug("enter\n");
@@ -1259,8 +1260,10 @@ static void oplus_gki_wired_online_update_work(struct work_struct *work)
 		}
 	}
 
-	if (chip->wired_online != wired_online)
+	if (chip->wired_online != wired_online) {
+		online_changed = true;
 		changed = true;
+	}
 	chip->wired_online = wired_online;
 	chg_debug("wired_online=%d, chip->wired_type =%d, retention_state_real=%d, cc_detect =%d\n",
 		chip->wired_online, chip->wired_type, chip->retention_state, chip->cc_detect);
@@ -1314,7 +1317,13 @@ static void oplus_gki_wired_online_update_work(struct work_struct *work)
 		chip->pre_wired_type = chip->wired_type;
 	}
 
-	if (!IS_ERR_OR_NULL(chip->batt_psy) && changed) {
+	if (online_changed) {
+		chg_debug("wired online changed, immediate psy notify\n");
+		if (!IS_ERR_OR_NULL(chip->usb_psy))
+			power_supply_changed(chip->usb_psy);
+		if (!IS_ERR_OR_NULL(chip->batt_psy))
+			power_supply_changed(chip->batt_psy);
+	} else if (!IS_ERR_OR_NULL(chip->batt_psy) && changed) {
 		chg_debug("charger info changed\n");
 		oplus_power_supply_changed_gp(chip->batt_psy, 0);
 	}
